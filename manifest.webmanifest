@@ -1,0 +1,11 @@
+{
+  "name": "Herbier terrain",
+  "short_name": "Herbier",
+  "description": "Carnet d’observations botaniques sur le terrain.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f1e8",
+  "theme_color": "#f6f1e8",
+  "icons": [{"src": "./icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}
