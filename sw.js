@@ -1,4 +1,4 @@
-const cacheNom = "herbier-terrain-v3";
+const cacheNom = "herbier-terrain-v4";
 const fichiers = ["./", "./index.html", "./style.css", "./app.js", "./base.js", "./mises-a-jour.js", "./manifest.webmanifest", "./icone.svg"];
 // Les clients de la première version ne savent pas activer un worker en attente.
 // L’activation conserve leurs saisies : seule une page v2 ou ultérieure recharge automatiquement,

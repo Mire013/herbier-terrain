@@ -23,7 +23,10 @@
       <form id="formulaire">
         <label for="nom">Plante ou description <span aria-hidden="true">*</span></label>
         <input id="nom" name="nom" required maxlength="160" placeholder="Ex. fleur jaune au bord du chemin" autocomplete="off">
-        <div class="fields"><div><label for="date">Date</label><input id="date" name="date" type="date" required></div><div><label for="photos">Photos</label><input id="photos" name="photos" type="file" accept="image/*" multiple></div></div>
+        <div class="fields">
+          <div><label for="date">Date</label><input id="date" name="date" type="date" required></div>
+          <div class="photo-field"><span class="field-label">Photos</span><input id="photos" class="file-input" name="photos" type="file" accept="image/*" multiple aria-describedby="photosInfo"><label class="photo-button" for="photos">＋ Ajouter des photos</label></div>
+        </div>
         <p class="photo-hint" id="photosInfo">Tu peux choisir plusieurs photos.</p>
         <label for="notes">Notes de terrain</label><textarea id="notes" name="notes" rows="3" maxlength="5000" placeholder="Lieu, odeur, forme des feuilles…"></textarea>
         <div class="location-line"><div><strong>Position GPS</strong><p id="positionInfo">Non renseignée</p></div><button id="gps" class="quiet" type="button">Ajouter</button></div>
@@ -32,7 +35,7 @@
       </form>
     </section>
     <section class="observations" aria-labelledby="list-title"><div class="list-heading"><div><p class="eyebrow">MON CARNET</p><h2 id="list-title">Observations</h2></div><span id="compteur" class="counter">0</span></div><p class="hint">Enregistrées sur cet appareil.</p><div id="liste" class="list"></div><p id="vide" class="empty">Tes premières observations apparaîtront ici.</p></section>
-    <footer>✿ &nbsp; Prendre le temps d’observer<br><small>Version 3</small></footer>
+    <footer>✿ &nbsp; Prendre le temps d’observer<br><small>Version 4</small></footer>
   </main>
 </body>
 </html>
