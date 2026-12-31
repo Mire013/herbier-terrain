@@ -1,15 +1,17 @@
 import { ouvrirBase, ajouterObservation, lireObservations } from "./base.js";
+import { gererMisesAJour } from "./mises-a-jour.js";
 
 const $ = id => document.getElementById(id);
 const formulaire = $("formulaire"), etat = $("etatConnexion"), message = $("message"), liste = $("liste");
-let base = null, position = null, urls = [], horsConnexionPret = false;
+let base = null, position = null, urls = [], horsConnexionPret = false, miseAJourEnAttente = false, acquisitionGps = false, sauvegardeEnCours = false, gestionMaj = null, dateInitiale = "";
 
 function dateLocale(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 function statut() {
-  etat.classList.toggle("warning", !horsConnexionPret || !base);
+  etat.classList.toggle("warning", !horsConnexionPret || !base || miseAJourEnAttente);
   etat.textContent = !base ? "Stockage local indisponible : les observations ne peuvent pas être enregistrées." :
+    miseAJourEnAttente ? "Mise à jour prête : elle sera appliquée après l’enregistrement de ton observation." :
     !horsConnexionPret ? "Carnet disponible ; la préparation hors connexion n’est pas encore confirmée." :
     navigator.onLine ? "Carnet prêt pour le terrain · enregistrement sur cet appareil" : "Hors connexion · enregistrement sur cet appareil";
 }
@@ -35,37 +37,47 @@ async function afficher() {
 }
 $("photos").addEventListener("change", () => { const nombre = $("photos").files.length; $("photosInfo").textContent = nombre ? `${nombre} photo(s) sélectionnée(s).` : "Tu peux choisir plusieurs photos."; });
 $("gps").addEventListener("click", () => {
-  if (position) { position = null; $("positionInfo").textContent = "Non renseignée"; $("gps").textContent = "Ajouter"; return; }
+  if (position) { position = null; $("positionInfo").textContent = "Non renseignée"; $("gps").textContent = "Ajouter"; gestionMaj?.liberer(); return; }
   if (!navigator.geolocation) { definirMessage("La position GPS n’est pas disponible dans ce navigateur.", true); return; }
-  $("gps").disabled = true; $("positionInfo").textContent = "Recherche de la position…";
+  acquisitionGps = true; $("gps").disabled = true; $("positionInfo").textContent = "Recherche de la position…";
   navigator.geolocation.getCurrentPosition(resultat => {
     position = { latitude: resultat.coords.latitude, longitude: resultat.coords.longitude, precisionMetres: resultat.coords.accuracy };
     $("positionInfo").textContent = `${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)} · précision env. ${Math.round(position.precisionMetres)} m`;
-    $("gps").disabled = false; $("gps").textContent = "Retirer"; definirMessage("");
-  }, () => { $("positionInfo").textContent = "Position indisponible"; $("gps").disabled = false; definirMessage("La position n’a pas pu être obtenue. Tu peux enregistrer sans elle.", true); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    acquisitionGps = false; $("gps").disabled = false; $("gps").textContent = "Retirer"; definirMessage(""); gestionMaj?.liberer();
+  }, () => { acquisitionGps = false; $("positionInfo").textContent = "Position indisponible"; $("gps").disabled = false; definirMessage("La position n’a pas pu être obtenue. Tu peux enregistrer sans elle.", true); gestionMaj?.liberer(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 });
 formulaire.addEventListener("submit", async evenement => {
   evenement.preventDefault(); if (!base) return;
-  const bouton = $("enregistrer"); bouton.disabled = true; definirMessage("");
+  const bouton = $("enregistrer"); sauvegardeEnCours = true; bouton.disabled = true; definirMessage("");
   try {
     const photos = Array.from($("photos").files, fichier => ({ nom: fichier.name, type: fichier.type, contenu: fichier }));
     const observation = { id: crypto.randomUUID(), nom: $("nom").value.trim(), date: $("date").value, notes: $("notes").value.trim(), photos, position, creeLe: new Date().toISOString() };
     await ajouterObservation(base, observation);
-    formulaire.reset(); $("date").value = dateLocale(new Date()); $("photosInfo").textContent = "Tu peux choisir plusieurs photos."; position = null; $("positionInfo").textContent = "Non renseignée"; $("gps").textContent = "Ajouter";
+    formulaire.reset(); dateInitiale = dateLocale(new Date()); $("date").value = dateInitiale; $("photosInfo").textContent = "Tu peux choisir plusieurs photos."; position = null; $("positionInfo").textContent = "Non renseignée"; $("gps").textContent = "Ajouter";
     definirMessage("Observation enregistrée sur cet appareil."); await afficher();
   } catch (erreur) { definirMessage(`Enregistrement impossible : ${erreur.message || "stockage indisponible"}.`, true); }
-  finally { bouton.disabled = false; }
+  finally { sauvegardeEnCours = false; bouton.disabled = false; gestionMaj?.liberer(); }
 });
+function formulaireOccupe() {
+  return sauvegardeEnCours || acquisitionGps || !!position || !!$("nom").value.trim() || !!$("notes").value.trim() || $("photos").files.length > 0 || $("date").value !== dateInitiale;
+}
+formulaire.addEventListener("input", () => gestionMaj?.liberer());
+formulaire.addEventListener("change", () => gestionMaj?.liberer());
 async function demarrer() {
-  $("date").value = dateLocale(new Date()); $("enregistrer").disabled = true;
+  dateInitiale = dateLocale(new Date()); $("date").value = dateInitiale; $("enregistrer").disabled = true;
   try { base = await ouvrirBase(); await afficher(); $("enregistrer").disabled = false; }
   catch { statut(); return; }
   statut();
   if ("serviceWorker" in navigator && window.isSecureContext) {
-    try { await navigator.serviceWorker.register("./sw.js"); await navigator.serviceWorker.ready; horsConnexionPret = true; }
+    try {
+      gestionMaj = gererMisesAJour({ serviceWorker: navigator.serviceWorker, estOccupe: formulaireOccupe, signaler: attente => { miseAJourEnAttente = attente; statut(); }, recharger: () => location.reload() });
+      await gestionMaj.demarrer(); await navigator.serviceWorker.ready; horsConnexionPret = true; gestionMaj.verifier();
+    }
     catch { horsConnexionPret = false; }
   }
   statut();
 }
-window.addEventListener("online", statut); window.addEventListener("offline", statut);
+window.addEventListener("online", () => { statut(); gestionMaj?.verifier(); }); window.addEventListener("offline", statut);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") gestionMaj?.verifier(); });
+setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine) gestionMaj?.verifier(); }, 60 * 60 * 1000);
 demarrer();
